@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Qoxi Timer</string>
+    <string name="talk_length">Talk length</string>
+    <string name="minutes">minutes</string>
+    <string name="preset_minutes">%1$d min</string>
+    <string name="turn_orange_at">Turn orange with</string>
+    <string name="minutes_left">%1$d min left</string>
+    <string name="sound_in_overtime">Sound in overtime</string>
+    <string name="minutes_over">after %1$d min over</string>
+    <string name="test_sound">Test</string>
+    <string name="sound_at">Sound at %1$s</string>
+    <string name="sound_at_hint">Press to mute</string>
+    <string name="sound_off">Sound off</string>
+    <string name="sound_off_hint">Press to enable overtime sound</string>
+    <string name="start">SET</string>
+    <string name="start_timer">Start</string>
+    <string name="change_time">Change time</string>
+    <string name="paused">PAUSED</string>
+    <string name="press_start_hint">Press Start to begin the countdown</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="reset">Reset</string>
+    <string name="reset_timer_title">Reset timer?</string>
+    <string name="reset_timer_text">The time goes back to the start, ready to be started again.</string>
+    <string name="stop_timer_title">Stop timer?</string>
+    <string name="stop_timer_text">The countdown ends and you go back to the setup screen.</string>
+    <string name="stop">Stop</string>
+    <string name="cancel">Cancel</string>
+</resources>
