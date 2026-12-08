@@ -29,7 +29,7 @@ fun phaseFor(remainingMs: Long, warningMs: Long): Phase = when {
 }
 
 /** Once the overtime alert has sounded, it sounds again every this often. */
-const val ALERT_REPEAT_MS = 30_000L
+const val ALERT_REPEAT_MS = 60_000L
 
 /**
  * True when, between two readings of the remaining time, the overtime reaches [alertAfterMs]
@@ -40,7 +40,7 @@ const val ALERT_REPEAT_MS = 30_000L
 fun overtimeAlertDue(previousRemainingMs: Long, remainingMs: Long, alertAfterMs: Long): Boolean =
     alertMarksPassed(remainingMs, alertAfterMs) > alertMarksPassed(previousRemainingMs, alertAfterMs)
 
-/** How many alert marks (at [alertAfterMs] of overtime, then every 30 s) are behind us. */
+/** How many alert marks (at [alertAfterMs] of overtime, then every minute) are behind us. */
 private fun alertMarksPassed(remainingMs: Long, alertAfterMs: Long): Long {
     val pastFirstMark = -remainingMs - alertAfterMs
     return if (pastFirstMark < 0) 0 else pastFirstMark / ALERT_REPEAT_MS + 1
@@ -56,6 +56,12 @@ fun formatTime(remainingMs: Long): String {
     val overSeconds = -remainingMs / MS_PER_SECOND
     return if (overSeconds == 0L) clock(0) else "+" + clock(overSeconds)
 }
+
+/**
+ * The overtime under the "Time is up" sign: `+MM:SS` (or `+H:MM:SS`) of whole seconds past
+ * zero, from `+00:00` at zero itself.
+ */
+fun formatOvertime(remainingMs: Long): String = "+" + clock(maxOf(0L, -remainingMs) / MS_PER_SECOND)
 
 private fun clock(totalSeconds: Long): String {
     val hours = totalSeconds / 3600

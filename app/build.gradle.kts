@@ -48,5 +48,9 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
 
+    // Remote control: a small web server for the moderator's browser, and the QR code to reach it.
+    implementation(libs.nanohttpd)
+    implementation(libs.qrcodegen)
+
     testImplementation(libs.junit4)
 }

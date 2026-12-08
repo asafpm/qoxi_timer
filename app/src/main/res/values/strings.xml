@@ -13,10 +13,16 @@
     <string name="sound_at_hint">Press to mute</string>
     <string name="sound_off">Sound off</string>
     <string name="sound_off_hint">Press to enable overtime sound</string>
+    <string name="remote_control">Remote control for the moderator</string>
+    <string name="remote_open_on_phone">Scan or open on a phone:</string>
+    <string name="remote_same_wifi">The phone and this tablet must be on the same Wi-Fi. If the venue Wi-Fi blocks this, connect the tablet to the phone\'s hotspot.</string>
+    <string name="remote_no_network">Connect this tablet to Wi-Fi to use remote control.</string>
+    <string name="remote_failed">Remote control could not start: no free network port.</string>
     <string name="start">SET</string>
     <string name="start_timer">Start</string>
     <string name="change_time">Change time</string>
     <string name="paused">PAUSED</string>
+    <string name="time_is_up">Time is up</string>
     <string name="press_start_hint">Press Start to begin the countdown</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>

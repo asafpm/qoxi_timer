@@ -12,7 +12,7 @@ import kotlin.math.sin
 
 /**
  * The overtime alert: three bright "ding"s, about a second long, played at the alert mark and
- * every 30 s after it. It is generated in memory, so the app needs no sound file. It plays
+ * every minute after it. It is generated in memory, so the app needs no sound file. It plays
  * on the media stream, so the tablet's volume buttons set how loud it is.
  */
 class AlertSound {

@@ -36,9 +36,14 @@ class MainActivity : ComponentActivity() {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val countdown = state.countdown
 
+                // Awake during a talk, and between talks too while the moderator may connect.
+                KeepScreenOn(countdown != null || state.remoteEnabled)
+
                 // Surface also sets the default (light) text colour for both screens.
                 Surface(Modifier.fillMaxSize()) {
                     if (countdown == null) {
+                        val address by viewModel.localAddress.collectAsStateWithLifecycle()
+                        val port = state.remotePort
                         SetupScreen(
                             talkMinutes = state.talkMinutes,
                             warningMinutes = state.effectiveWarningMinutes,
@@ -49,10 +54,14 @@ class MainActivity : ComponentActivity() {
                             onSoundEnabledChange = viewModel::setSoundEnabled,
                             onAlertMinutesChange = viewModel::setAlertMinutes,
                             onTestSound = viewModel::testSound,
+                            remoteEnabled = state.remoteEnabled,
+                            remoteUrl = if (address != null && port != null) "http://$address:$port" else null,
+                            remoteFailed = state.remoteFailed,
+                            onRemoteEnabledChange = viewModel::setRemoteEnabled,
                             onStart = viewModel::configure,
                         )
                     } else {
-                        TimerWindowMode()
+                        HideSystemBars()
                         TimerScreen(
                             remainingMs = state.remainingMs,
                             warningMs = countdown.warningMs,
@@ -73,22 +82,27 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * While the timer screen is shown (running, paused or in overtime): keeps the tablet awake
- * and hides the system bars. Both are undone on leaving it, so the setup screen follows the
- * device's normal screen timeout. The flag belongs to the window, so it needs no permission
- * and stops applying by itself if the app goes to the background.
+ * Keeps the tablet from dimming or sleeping while [enabled]; otherwise the device's normal
+ * screen timeout applies. The flag belongs to the window, so it needs no permission and
+ * stops applying by itself if the app goes to the background.
  */
 @Composable
-private fun TimerWindowMode() {
+private fun KeepScreenOn(enabled: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window, enabled) {
+        if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+}
+
+/** Full screen for the speaker: hides the system bars while the timer screen is shown. */
+@Composable
+private fun HideSystemBars() {
     val window = LocalActivity.current?.window ?: return
     DisposableEffect(window) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars.hide(WindowInsetsCompat.Type.systemBars())
-        onDispose {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            bars.show(WindowInsetsCompat.Type.systemBars())
-        }
+        onDispose { bars.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }

@@ -1,0 +1,556 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- The moderator's remote control, served by the tablet. Self-contained: works offline. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121212">
+<title>Speaker Timer Remote</title>
+<style>
+  :root {
+    --bg: #121212;
+    --text: #ffffff;
+    --muted: rgba(255, 255, 255, 0.65);
+    --green: #2e7d32;
+    --orange: #ef6c00;
+    --red: #c62828;
+    --red-bright: #f44336;
+    --button: #2a2a2a;
+    --button-border: rgba(255, 255, 255, 0.35);
+    --danger: #b71c1c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 100%;
+  }
+  h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  #battery {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  #battery[hidden] { display: none; }
+  #battery.low { color: #ff6b6b; }
+  #battery .cell {
+    position: relative;
+    width: 30px;
+    height: 15px;
+    padding: 2px;
+    border: 2px solid currentColor;
+    border-radius: 4px;
+  }
+  #battery .cell::after {
+    content: "";
+    position: absolute;
+    right: -6px;
+    top: 3px;
+    width: 3px;
+    height: 5px;
+    background: currentColor;
+    border-radius: 0 2px 2px 0;
+  }
+  #batteryFill { display: block; height: 100%; background: currentColor; border-radius: 1px; }
+  #lowBattery {
+    background: #8a5a00;
+    color: #fff;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-weight: 600;
+  }
+  #lowBattery[hidden] { display: none; }
+  #banner {
+    background: var(--danger);
+    color: #fff;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-weight: 600;
+  }
+  #banner[hidden] { display: none; }
+
+  #clock {
+    border-radius: 24px;
+    padding: 28px 16px 22px;
+    text-align: center;
+    background: #333;
+    transition: background-color 0.6s, opacity 0.3s;
+  }
+  #clock.green { background: var(--green); }
+  #clock.orange { background: var(--orange); }
+  #clock.red { background: var(--red); }
+  #clock.red.running { animation: pulse 1.2s ease-in-out infinite alternate; }
+  #clock.stale { opacity: 0.45; animation: none; }
+  @keyframes pulse { from { background: var(--red); } to { background: var(--red-bright); } }
+
+  #time {
+    font-size: clamp(64px, 24vw, 160px);
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  /* Overtime: the sign takes the big line, the overtime sits smaller below it. */
+  #clock.up #time { font-size: clamp(44px, 15vw, 110px); letter-spacing: 0; }
+  #overtime {
+    margin-top: 6px;
+    font-size: clamp(32px, 11vw, 80px);
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  #overtime[hidden] { display: none; }
+  #status {
+    margin-top: 10px;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+
+  button {
+    font: inherit;
+    color: var(--text);
+    background: var(--button);
+    border: 1px solid var(--button-border);
+    border-radius: 16px;
+    min-height: 64px;
+    padding: 12px 16px;
+    font-size: 20px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:active:not(:disabled) { transform: scale(0.98); }
+  button:disabled { opacity: 0.35; cursor: default; }
+  #toggle {
+    min-height: 88px;
+    font-size: 30px;
+    background: #ffffff;
+    color: #121212;
+    border: none;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #sound { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  #sound small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  #sound.on { border-color: #fff; }
+  #controls { display: flex; flex-direction: column; gap: 12px; }
+  #changeTime { min-height: 52px; font-size: 18px; }
+  [hidden] { display: none !important; }
+
+  /* Setup screen settings, shown while the tablet is on its setup screen. */
+  #setup { display: flex; flex-direction: column; gap: 16px; }
+  .card {
+    background: #1e1e1e;
+    border-radius: 20px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .label { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .stepper { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 8px; }
+  .stepper button { min-height: 56px; padding: 0; font-size: 30px; border-radius: 50%; aspect-ratio: 1; width: 64px; }
+  .stepper .value { text-align: center; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .presets { display: flex; gap: 8px; }
+  .presets button { flex: 1; min-height: 48px; font-size: 18px; }
+  .presets button.selected { background: #66bb6a; color: #000; border-color: transparent; }
+  .switchRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .switch { position: relative; width: 58px; height: 34px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .switch span {
+    position: absolute; inset: 0; border-radius: 17px; background: #555; transition: background 0.2s; cursor: pointer;
+  }
+  .switch span::before {
+    content: ""; position: absolute; width: 26px; height: 26px; left: 4px; top: 4px;
+    border-radius: 50%; background: #fff; transition: transform 0.2s;
+  }
+  .switch input:checked + span { background: #66bb6a; }
+  .switch input:checked + span::before { transform: translateX(24px); }
+  .switch input:disabled + span { opacity: 0.35; cursor: default; }
+  .dim { opacity: 0.38; }
+  #testSound { min-height: 44px; font-size: 16px; align-self: flex-end; padding: 8px 18px; }
+  #load { min-height: 80px; font-size: 26px; background: #66bb6a; color: #000; border: none; }
+  footer { margin-top: auto; font-size: 13px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Speaker timer · remote</h1>
+    <div id="battery" title="Tablet battery" hidden>
+      <span class="cell"><span id="batteryFill"></span></span>
+      <span id="batteryText"></span>
+    </div>
+  </header>
+  <div id="banner" role="alert" hidden>Can't reach the tablet. Check that this phone is on the same Wi-Fi.</div>
+  <div id="lowBattery" role="status" hidden></div>
+  <div id="clock" aria-live="off">
+    <div id="time">--:--</div>
+    <div id="overtime" hidden></div>
+    <div id="status">Connecting…</div>
+  </div>
+  <section id="controls">
+    <button id="toggle" disabled>Start</button>
+    <div class="row">
+      <button id="reset" disabled>Reset</button>
+      <button id="sound" disabled><span id="soundLabel">Sound</span><small id="soundHint"></small></button>
+    </div>
+    <button id="changeTime" hidden>Change time</button>
+  </section>
+
+  <section id="setup" hidden>
+    <div class="card">
+      <div class="field">
+        <div class="label">Talk length</div>
+        <div class="stepper">
+          <button data-step="talkMinutes" data-by="-1" aria-label="Shorter">−</button>
+          <div class="value" id="talkValue"></div>
+          <button data-step="talkMinutes" data-by="1" aria-label="Longer">+</button>
+        </div>
+        <div class="presets">
+          <button data-preset="25">25 min</button>
+          <button data-preset="40">40 min</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="label">Turn orange with</div>
+        <div class="stepper">
+          <button data-step="warningMinutes" data-by="-1" aria-label="Less">−</button>
+          <div class="value" id="warningValue"></div>
+          <button data-step="warningMinutes" data-by="1" aria-label="More">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="switchRow">
+          <div class="label">Sound in overtime</div>
+          <label class="switch"><input type="checkbox" id="soundSwitch"><span></span></label>
+        </div>
+        <div class="stepper" id="alertStepper">
+          <button data-step="alertMinutes" data-by="-1" aria-label="Sooner">−</button>
+          <div class="value" id="alertValue"></div>
+          <button data-step="alertMinutes" data-by="1" aria-label="Later">+</button>
+        </div>
+        <button id="testSound">Test sound on tablet</button>
+      </div>
+    </div>
+    <button id="load">Set on tablet</button>
+  </section>
+  <footer>The tablet's screen faces the speaker. This page mirrors it, updating every second.</footer>
+</main>
+<script>
+"use strict";
+const POLL_MS = 1000;      // How often to ask the tablet for its state.
+const STALE_MS = 3500;     // No answer for this long: show the banner.
+const TIMEOUT_MS = 2500;   // Give up on one request after this long.
+const LOW_BATTERY = 15;    // Percent, when unplugged: warn the moderator.
+
+let state = null;          // Last state from the tablet.
+let receivedAt = 0;        // When it arrived (performance.now()).
+let lastOk = 0;
+let busy = false;          // A command is on its way.
+
+// Setup screen limits, as on the tablet (TimerLogic.kt).
+const LIMITS = {
+  talkMinutes: [1, 180],
+  warningMinutes: [1, 10],
+  alertMinutes: [1, 30],
+};
+const EDIT_DELAY_MS = 350; // Send setting changes once the taps pause.
+let edits = {};            // Settings changed here that the tablet hasn't confirmed yet.
+let editTimer = null;
+
+const $ = (id) => document.getElementById(id);
+
+// Same rules as the app (TimerLogic.kt).
+function clock(totalSeconds) {
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor(totalSeconds / 60) % 60;
+  const s = totalSeconds % 60;
+  const two = (n) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
+}
+function formatTime(ms) {
+  if (ms > 0) return clock(Math.ceil(ms / 1000));
+  const over = Math.floor(-ms / 1000);
+  return over === 0 ? clock(0) : "+" + clock(over);
+}
+function formatOvertime(ms) {
+  return "+" + clock(Math.floor(Math.max(0, -ms) / 1000));
+}
+function phaseFor(ms, warningMs) {
+  if (ms <= 0) return "red";
+  if (ms <= warningMs) return "orange";
+  return "green";
+}
+
+// Counts on locally between answers, so the display moves smoothly.
+function remainingNow() {
+  if (!state) return 0;
+  return state.running ? state.remainingMs - (performance.now() - receivedAt) : state.remainingMs;
+}
+
+// A setting as shown here: a pending change, or else the tablet's value.
+function setting(name) {
+  if (name in edits) return edits[name];
+  if (!state) return 0;
+  return name === "alertMinutes" ? Math.round(state.alertMs / 60000) : state[name];
+}
+function limits(name) {
+  const [min, max] = LIMITS[name];
+  // Like the tablet, the warning can't be longer than the talk.
+  return name === "warningMinutes" ? [min, Math.min(max, setting("talkMinutes"))] : [min, max];
+}
+function warningShown() {
+  return Math.min(setting("warningMinutes"), setting("talkMinutes"));
+}
+
+function render() {
+  // performance.now() starts at page load, so this also covers never getting an answer.
+  const stale = performance.now() - lastOk > STALE_MS;
+  $("banner").hidden = !stale;
+  const clockEl = $("clock");
+  const onTimer = state && state.screen === "timer";
+
+  let phase = "";
+  let timeUp = false;
+  if (onTimer) {
+    const ms = remainingNow();
+    phase = phaseFor(ms, state.warningMs);
+    timeUp = ms <= 0;
+    $("time").textContent = timeUp ? "Time is up" : formatTime(ms);
+    $("overtime").textContent = timeUp ? formatOvertime(ms) : "";
+    $("status").textContent = state.atStart ? "Ready · not started" : state.running ? "Running" : "Paused";
+  } else if (state) {
+    // The setup screen: preview the talk the tablet will load.
+    $("time").textContent = formatTime(setting("talkMinutes") * 60000);
+    $("status").textContent = "Setup · next talk";
+  } else {
+    $("time").textContent = "--:--";
+    $("status").textContent = "Connecting…";
+  }
+  $("overtime").hidden = !timeUp;
+  clockEl.className = [phase, timeUp ? "up" : "", onTimer && state.running ? "running" : "", stale ? "stale" : ""]
+    .join(" ").replace(/\s+/g, " ").trim();
+
+  const onSetup = state && state.screen === "setup";
+  $("controls").hidden = onSetup;
+  $("setup").hidden = !onSetup;
+  $("changeTime").hidden = !(onTimer && state.atStart);
+  $("changeTime").disabled = busy || stale;
+  if (onSetup) renderSetup(stale);
+
+  const toggle = $("toggle");
+  toggle.textContent = !onTimer || state.atStart ? "Start" : state.running ? "Pause" : "Resume";
+  toggle.disabled = busy || stale || !onTimer;
+  $("reset").disabled = busy || stale || !onTimer || state.atStart;
+
+  renderBattery();
+
+  const sound = $("sound");
+  sound.disabled = busy || stale || !state;
+  if (state) {
+    const on = state.soundEnabled;
+    sound.classList.toggle("on", on);
+    $("soundLabel").textContent = on ? "Sound at " + formatTime(-state.alertMs) : "Sound off";
+    $("soundHint").textContent = on ? "Tap to mute" : "Tap to enable overtime sound";
+  }
+}
+
+function renderSetup(stale) {
+  const talk = setting("talkMinutes");
+  $("talkValue").textContent = talk + " min";
+  $("warningValue").textContent = warningShown() + " min left";
+  $("alertValue").textContent = "after " + setting("alertMinutes") + " min over";
+  for (const button of document.querySelectorAll("[data-step]")) {
+    const name = button.dataset.step;
+    const by = Number(button.dataset.by);
+    const [min, max] = limits(name);
+    const value = name === "warningMinutes" ? warningShown() : setting(name);
+    const soundOff = name === "alertMinutes" && !state.soundEnabled;
+    button.disabled = stale || soundOff || (by < 0 ? value <= min : value >= max);
+  }
+  for (const button of document.querySelectorAll("[data-preset]")) {
+    button.classList.toggle("selected", Number(button.dataset.preset) === talk);
+    button.disabled = stale;
+  }
+  const soundSwitch = $("soundSwitch");
+  soundSwitch.checked = state.soundEnabled;
+  soundSwitch.disabled = busy || stale;
+  $("alertStepper").classList.toggle("dim", !state.soundEnabled);
+  $("testSound").disabled = busy || stale || !state.soundEnabled;
+  $("load").disabled = busy || stale;
+}
+
+function renderBattery() {
+  const percent = state ? state.batteryPercent : null;
+  const known = typeof percent === "number";
+  $("battery").hidden = !known;
+  if (!known) {
+    $("lowBattery").hidden = true;
+    return;
+  }
+  const low = percent <= LOW_BATTERY && !state.pluggedIn;
+  $("battery").classList.toggle("low", low);
+  $("batteryFill").style.width = Math.max(4, Math.min(100, percent)) + "%";
+  $("batteryText").textContent = percent + "%" + (state.pluggedIn ? " ⚡" : "");
+  $("battery").title = "Tablet battery: " + percent + "%" + (state.pluggedIn ? ", plugged in" : "");
+  $("lowBattery").hidden = !low;
+  $("lowBattery").textContent = "Tablet battery low (" + percent + "%). Plug it in.";
+}
+
+function apply(newState) {
+  state = newState;
+  receivedAt = lastOk = performance.now();
+  render();
+}
+
+async function request(path, method) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(path, { method, cache: "no-store", signal: controller.signal });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    apply(await response.json());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function poll() {
+  try {
+    await request("/api/state", "GET");
+  } catch (e) {
+    // Shown by render() once the last answer is too old.
+  }
+  setTimeout(poll, POLL_MS);
+}
+
+async function command(path) {
+  if (busy) return;
+  busy = true;
+  render();
+  try {
+    await request(path, "POST");
+  } catch (e) {
+    alert("The tablet didn't respond. Check the Wi-Fi and try again.");
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+// Shows a setting change at once and sends it to the tablet shortly after.
+function change(name, value) {
+  if (!state) return;
+  const [min, max] = limits(name);
+  edits[name] = Math.max(min, Math.min(max, value));
+  if (name === "talkMinutes" && "warningMinutes" in edits) {
+    edits.warningMinutes = Math.min(edits.warningMinutes, edits.talkMinutes);
+  }
+  render();
+  clearTimeout(editTimer);
+  editTimer = setTimeout(sendEdits, EDIT_DELAY_MS);
+}
+
+async function sendEdits() {
+  clearTimeout(editTimer);
+  editTimer = null;
+  const sending = { ...edits };
+  // Talk length first, so the tablet checks the warning against the new length.
+  const names = ["talkMinutes", "warningMinutes", "alertMinutes"].filter((n) => n in sending);
+  if (names.length === 0) return;
+  const query = names.map((n) => n + "=" + sending[n]).join("&");
+  try {
+    await request("/api/settings?" + query, "POST");
+    // Keep only changes made while this was on its way.
+    for (const n of names) if (edits[n] === sending[n]) delete edits[n];
+  } catch (e) {
+    edits = {};
+    alert("The tablet didn't take the change. Check the Wi-Fi and try again.");
+  }
+  render();
+}
+
+// −/+ buttons: tap for one step, hold to repeat faster.
+for (const button of document.querySelectorAll("[data-step]")) {
+  const step = () => {
+    const name = button.dataset.step;
+    const current = name === "warningMinutes" ? warningShown() : setting(name);
+    change(name, current + Number(button.dataset.by));
+  };
+  let timer = null;
+  const stop = () => { clearTimeout(timer); timer = null; };
+  button.addEventListener("pointerdown", (event) => {
+    if (button.disabled) return;
+    event.preventDefault();
+    step();
+    let interval = 180;
+    const repeat = () => {
+      if (button.disabled) return stop();
+      step();
+      interval = Math.max(40, interval * 0.85);
+      timer = setTimeout(repeat, interval);
+    };
+    timer = setTimeout(repeat, 450);
+  });
+  for (const end of ["pointerup", "pointerleave", "pointercancel"]) button.addEventListener(end, stop);
+  // Keyboard (Enter/Space) arrives as a click with no pointer.
+  button.addEventListener("click", (event) => { if (event.detail === 0) step(); });
+  button.addEventListener("contextmenu", (event) => event.preventDefault());
+}
+for (const button of document.querySelectorAll("[data-preset]")) {
+  button.addEventListener("click", () => change("talkMinutes", Number(button.dataset.preset)));
+}
+$("soundSwitch").addEventListener("change", (event) => {
+  command("/api/sound?enabled=" + event.target.checked);
+});
+$("testSound").addEventListener("click", () => command("/api/test-sound"));
+$("load").addEventListener("click", async () => {
+  if (editTimer !== null || Object.keys(edits).length > 0) await sendEdits();
+  command("/api/load");
+});
+$("changeTime").addEventListener("click", () => command("/api/setup"));
+
+$("toggle").addEventListener("click", () => {
+  if (!state) return;
+  command(state.running ? "/api/pause" : "/api/start");
+});
+$("reset").addEventListener("click", () => {
+  if (confirm("Reset the timer to the full time? It will wait to be started again.")) command("/api/reset");
+});
+$("sound").addEventListener("click", () => {
+  if (state) command("/api/sound?enabled=" + !state.soundEnabled);
+});
+
+setInterval(render, 200);
+poll();
+</script>
+</body>
+</html>

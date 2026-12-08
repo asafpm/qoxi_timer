@@ -65,6 +65,11 @@ fun SetupScreen(
     onSoundEnabledChange: (Boolean) -> Unit,
     onAlertMinutesChange: (Int) -> Unit,
     onTestSound: () -> Unit,
+    remoteEnabled: Boolean,
+    /** The address to open on the moderator's phone; null when it isn't reachable yet. */
+    remoteUrl: String?,
+    remoteFailed: Boolean,
+    onRemoteEnabledChange: (Boolean) -> Unit,
     onStart: () -> Unit,
 ) {
     Box(
@@ -181,6 +186,10 @@ fun SetupScreen(
                 }
             }
 
+            Spacer(Modifier.height(32.dp))
+
+            RemoteControlSection(remoteEnabled, remoteUrl, remoteFailed, onRemoteEnabledChange)
+
             Spacer(Modifier.height(40.dp))
 
             Button(
@@ -191,6 +200,60 @@ fun SetupScreen(
             }
         }
     }
+}
+
+/** The remote control switch and, when on, the address and QR code for the moderator. */
+@Composable
+private fun RemoteControlSection(
+    enabled: Boolean,
+    url: String?,
+    failed: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            stringResource(R.string.remote_control),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Switch(checked = enabled, onCheckedChange = onEnabledChange)
+    }
+    if (!enabled) return
+    Spacer(Modifier.height(12.dp))
+    when {
+        failed -> RemoteNote(stringResource(R.string.remote_failed))
+        url == null -> RemoteNote(stringResource(R.string.remote_no_network))
+        else -> Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            QrCodeImage(url, Modifier.size(180.dp))
+            Column {
+                Text(stringResource(R.string.remote_open_on_phone), style = MaterialTheme.typography.titleMedium)
+                Text(url, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.remote_same_wifi),
+                    modifier = Modifier.widthIn(max = 360.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemoteNote(text: String) {
+    Text(
+        text,
+        modifier = Modifier.widthIn(max = 480.dp),
+        style = MaterialTheme.typography.bodyLarge,
+        textAlign = TextAlign.Center,
+    )
 }
 
 @Composable

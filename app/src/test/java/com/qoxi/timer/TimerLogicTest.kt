@@ -50,6 +50,15 @@ class TimerLogicTest {
     }
 
     @Test
+    fun formatsOvertimeUnderTheSign() {
+        assertEquals("+00:00", formatOvertime(0))
+        assertEquals("+00:00", formatOvertime(-999))
+        assertEquals("+00:01", formatOvertime(-1_000))
+        assertEquals("+01:23", formatOvertime(-83_500))
+        assertEquals("+1:00:05", formatOvertime(-3_605_000))
+    }
+
+    @Test
     fun formatsHours() {
         assertEquals("59:59", formatTime(3_599_000))
         assertEquals("1:00:00", formatTime(60 * MS_PER_MINUTE))
@@ -110,7 +119,7 @@ class TimerLogicTest {
     }
 
     @Test
-    fun overtimeAlertSoundsAtTheMarkThenEvery30Seconds() {
+    fun overtimeAlertSoundsAtTheMarkThenEveryMinute() {
         val after = 2 * MS_PER_MINUTE
         // Not before the first mark.
         assertFalse(overtimeAlertDue(10_000, 9_900, after))
@@ -118,12 +127,13 @@ class TimerLogicTest {
         // At the first mark, whether a tick lands on it or steps over it.
         assertTrue(overtimeAlertDue(-after + 50, -after, after))
         assertTrue(overtimeAlertDue(-after + 50, -after - 50, after))
-        // Not again until 30 s later.
+        // Not again until a minute later: in particular not at 30 s.
         assertFalse(overtimeAlertDue(-after, -after - 100, after))
-        assertFalse(overtimeAlertDue(-after - 29_800, -after - 29_900, after))
-        assertTrue(overtimeAlertDue(-after - 29_950, -after - 30_050, after))
-        assertFalse(overtimeAlertDue(-after - 30_050, -after - 30_150, after))
-        assertTrue(overtimeAlertDue(-after - 59_950, -after - 60_000, after))
+        assertFalse(overtimeAlertDue(-after - 29_950, -after - 30_050, after))
+        assertFalse(overtimeAlertDue(-after - 59_800, -after - 59_900, after))
+        assertTrue(overtimeAlertDue(-after - 59_950, -after - 60_050, after))
+        assertFalse(overtimeAlertDue(-after - 60_050, -after - 60_150, after))
+        assertTrue(overtimeAlertDue(-after - 119_950, -after - 120_000, after))
         // Reset jumps back to the full time: no alert.
         assertFalse(overtimeAlertDue(-after - 5_000, 60_000, after))
     }
@@ -133,11 +143,11 @@ class TimerLogicTest {
         val after = MS_PER_MINUTE
         var played = 0
         var previous = 1_000L
-        // Ten minutes of 100 ms ticks: the mark at +1:00, then 18 more up to +10:00.
+        // Ten minutes of 100 ms ticks: the mark at +1:00, then one a minute up to +10:00.
         for (remaining in 900L downTo -10 * MS_PER_MINUTE step 100) {
             if (overtimeAlertDue(previous, remaining, after)) played++
             previous = remaining
         }
-        assertEquals(19, played)
+        assertEquals(10, played)
     }
 }

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qoxi.timer.Phase
 import com.qoxi.timer.R
+import com.qoxi.timer.formatOvertime
 import com.qoxi.timer.formatTime
 import com.qoxi.timer.phaseFor
 
@@ -92,16 +93,31 @@ fun TimerScreen(
             modifier = Modifier.fillMaxSize().safeDrawingPadding(),
             contentAlignment = Alignment.Center,
         ) {
-            val text = formatTime(remainingMs)
-            val style = fittedTimeStyle(text, maxWidthPx = constraints.maxWidth, maxHeightPx = constraints.maxHeight)
+            val maxWidth = constraints.maxWidth
+            val maxHeight = constraints.maxHeight
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text,
-                    style = style,
-                    color = Color.White,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+                if (remainingMs <= 0) {
+                    // Overtime: a sign the speaker can't miss, with how far over in smaller digits.
+                    val sign = stringResource(R.string.time_is_up)
+                    val signStyle = fittedTimeStyle(sign, maxWidth, maxHeight, heightFraction = 0.42f)
+                    Text(sign, style = signStyle, color = Color.White, maxLines = 1, softWrap = false)
+                    Text(
+                        formatOvertime(remainingMs),
+                        style = signStyle.copy(fontSize = signStyle.fontSize * OVERTIME_SCALE),
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                } else {
+                    val text = formatTime(remainingMs)
+                    Text(
+                        text,
+                        style = fittedTimeStyle(text, maxWidth, maxHeight),
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
                 if (atStart) {
                     Text(
                         stringResource(R.string.press_start_hint),
@@ -229,21 +245,28 @@ private fun backgroundColor(phase: Phase, pulsing: Boolean): Color {
 }
 
 /**
- * The largest bold style at which [text] fits about 90% of the width and 70% of the height.
+ * The largest bold style at which [text] fits [widthFraction] of the width and
+ * [heightFraction] of the height.
  * Every digit is measured as "0", so the size stays put as the seconds change and only
  * moves when the shape changes (e.g. the "+" of overtime).
  */
 @Composable
-private fun fittedTimeStyle(text: String, maxWidthPx: Int, maxHeightPx: Int): TextStyle {
+private fun fittedTimeStyle(
+    text: String,
+    maxWidthPx: Int,
+    maxHeightPx: Int,
+    widthFraction: Float = 0.9f,
+    heightFraction: Float = 0.7f,
+): TextStyle {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val template = text.map { if (it.isDigit()) '0' else it }.joinToString("")
     val reference = TextStyle(fontSize = 100.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
-    return remember(template, maxWidthPx, maxHeightPx, density) {
+    return remember(template, maxWidthPx, maxHeightPx, widthFraction, heightFraction, density) {
         val size = measurer.measure(template, reference, softWrap = false, maxLines = 1).size
         val scale = minOf(
-            maxWidthPx * 0.9f / size.width,
-            maxHeightPx * 0.7f / size.height,
+            maxWidthPx * widthFraction / size.width,
+            maxHeightPx * heightFraction / size.height,
         )
         reference.copy(fontSize = 100.sp * scale)
     }
@@ -271,3 +294,6 @@ private fun ControlButton(
 }
 
 private const val PULSE_HALF_PERIOD_MS = 600
+
+/** The overtime digits' size relative to the "Time is up" sign. */
+private const val OVERTIME_SCALE = 0.5f
